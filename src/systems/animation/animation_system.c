@@ -1,19 +1,23 @@
 #include "animation_system.h"
+#include "components.h"
 #include "coordinator.h"
 #include "debug.h"
+#include "raylib.h"
 #include <assert.h>
 #include <math.h>
 
-static AnimFrame *_ResolveFrame(AnimClip *clip, float currentTime)
+static AnimFrame *_ResolveFrame(AnimClip const *clip, float currentTime)
 {
 	assert(clip != NULL && "Clip is null");
 	assert(currentTime <= clip->totalDurations &&
 	       "Current time cannot be larger than the total duration of clip.");
 
-        if (currentTime >= clip->totalDurations) {
-                // hold last frame
-                return clip->frames + (clip->frameCount - 1);
-        } 
+	// LOG(L_DEBUG, "currentTime: %f totalDurations: %f", currentTime,
+	//    clip->totalDurations);
+	if (currentTime >= clip->totalDurations) {
+		// hold last frame
+		return clip->frames + (clip->frameCount - 1);
+	}
 
 	// what is the AnimFrame at this time?
 	float t = 0.0f;
@@ -26,13 +30,27 @@ static AnimFrame *_ResolveFrame(AnimClip *clip, float currentTime)
 		}
 	}
 
-        // last frame if slightly below totalDurations
+	// last frame if slightly below totalDurations
 	return clip->frames + (clip->frameCount - 1);
 }
 
 static bool _IsSameFrame(AnimFrame a, AnimFrame b)
 {
 	return a.frameIndex == b.frameIndex && a.duration == b.duration;
+}
+
+static void _HandleStepForward(Animator *animator, float dt)
+{
+	if (animator->animState == ANIM_DEBUG && GetKeyPressed() != KEY_N) {
+		return;
+	}
+	animator->currentTime += dt * animator->animationSpeed;
+}
+
+static bool _ShouldChangeFrame(Animator const *animator)
+{
+	return animator->animState == ANIM_PLAYING ||
+	       animator->animState == ANIM_DEBUG;
 }
 
 AnimationSystem *AnimationSystemCreate()
@@ -63,12 +81,15 @@ void AnimationSystemUpdate(AnimationSystem *self, float dt)
 			continue;
 		}
 
-		AnimClip *clip = CoordinatorGetAnimClip(animator->clipId);
+		AnimClip const *clip = CoordinatorGetAnimClip(animator->clipId);
 		assert(clip != NULL && "clip should not be null");
+		//LOG(L_DEBUG, "Got a clip with total durations: %f", clip->totalDurations);
 
-		animator->currentTime += dt * animator->animationSpeed;
-		if (animator->currentTime >= clip->totalDurations) {
+		_HandleStepForward(animator, dt);
+
+		if (animator->currentTime > clip->totalDurations) {
 			if (clip->shouldLoop) {
+				//LOG(L_DEBUG, "clip (id: %zu) is looping", animator->clipId);
 				// start from beginning again
 				animator->currentTime =
 					fmodf(animator->currentTime,
@@ -83,10 +104,15 @@ void AnimationSystemUpdate(AnimationSystem *self, float dt)
 		}
 
 		// slap current clip frame onto the renderer
-		if (animator->animState == ANIM_PLAYING) {
+		if (_ShouldChangeFrame(animator)) {
 			AnimFrame *newFrame =
 				_ResolveFrame(clip, animator->currentTime);
 			assert(newFrame != NULL && "Invalid new frame");
+
+			LOG(L_DEBUG,
+			    "clip (id: %zu) currentTime: %f frameIdx: %d",
+			    animator->clipId, animator->currentTime,
+			    newFrame->frameIndex);
 
 			if (!_IsSameFrame(*newFrame, animator->currentFrame)) {
 				// TODO: Fire all events belonging to the new frame
