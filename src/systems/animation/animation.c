@@ -1,11 +1,12 @@
 #include "animation.h"
 #include <assert.h>
+#include <math.h>
 #include <stdlib.h>
 
 #define ASSERT_MANAGER_NOT_NULL \
 	(assert(self != NULL && "Animation Manager should not be null"))
-#define ASSERT_VALID_CLIP_ID(manager, id) \
-	(assert((id) < (self->count) && "Invalid clipId. Out of range"))
+#define ASSERT_VALID_CLIP_ID(id) \
+	(assert((id) < MAX_ANIM_CLIPS && "Invalid clipId. Out of range"))
 #define ASSERT_CAN_ADD_NEW_CLIP                 \
 	(assert(self->count < MAX_ANIM_CLIPS && \
 		"Not enough space to add new clip"))
@@ -36,66 +37,90 @@ static bool _BulkAddToClip(AnimClip *clip, AnimFrame *frames, size_t nFrames,
 			clip->frames[i] = frames[i];
                         totalDurations += frames[i].duration;
 		}
-                clip->totalDurations = totalDurations;
+                clip->totalDurations = roundf(totalDurations);
+                clip->frameCount = nFrames;
 	}
 
         if (events) {
                 for (size_t i = 0; i< nEvents; i++)
                         clip->events[i] = events[i];
+                clip->eventCount = nEvents;
         }
 
         return true;
 }
 
+static AnimClip *_GetClip(AnimManager *self, AnimClipId clipId)
+{
+        ASSERT_MANAGER_NOT_NULL;
+        ASSERT_VALID_CLIP_ID(clipId);
+        if(!self || !_IsValidClipId(clipId)) {
+                return NULL;
+        }
+
+        size_t index = self->clipIdToIndexMap[clipId];
+        assert(index < self->count && "Should be a valid index");
+        if (index >= self->count) {
+                return NULL;
+        }
+
+        return self->clips + index;
+}
+
 void AnimationInit(AnimManager *self)
 {
+        ASSERT_MANAGER_NOT_NULL;
 	self->count = 0;
+        for(size_t i = 0; i < MAX_ANIM_CLIPS; i++) {
+                self->clipIdToIndexMap[i] = INVALID_ANIM_INDEX;
+                self->indexToClipIdMap[i] = INVALID_ANIM_CLIP_ID;
+        }
 }
 
 void AnimationDeinit(AnimManager *self)
 {
+        ASSERT_MANAGER_NOT_NULL;
+        for(size_t i = 0; i < self->count; i++) {
+                AnimClipId clipId = self->indexToClipIdMap[i];
+                AnimationDeleteClip(self, clipId);
+        }
 	self->count = 0;
 }
 
 AnimClip const *AnimationGetClip(AnimManager *self, AnimClipId clipId)
 {
-	ASSERT_MANAGER_NOT_NULL;
-	ASSERT_VALID_CLIP_ID(self, clipId);
-	if (!self || clipId >= self->count) {
-		return NULL;
-	}
-
-	return self->clips + clipId;
+	AnimClip const *clip = _GetClip(self, clipId);
+        assert(clip != NULL && "Clip should not be null");
+        return clip;
 }
 
 bool AnimationAddFrameToClip(AnimManager *self, AnimClipId clipId,
 			     AnimFrame frame)
 {
-        // TODO: update to use local _BulkAddToClip function
 	ASSERT_MANAGER_NOT_NULL;
-	ASSERT_VALID_CLIP_ID(self, clipId);
-	if (!self || clipId >= self->count) {
+	ASSERT_VALID_CLIP_ID(clipId);
+	if (!self || !_IsValidClipId(clipId)) {
 		return false;
 	}
 
-	AnimClip *clip = self->clips + clipId;
-	clip->frames[clip->frameCount++] = frame;
-	return true;
+	AnimClip *clip = _GetClip(self, clipId);
+        assert(clip != NULL && "Clip should not be null");
+	return _BulkAddToClip(clip, &frame, 1, NULL, 0);
 }
 
 bool AnimationBulkAddFramesToClip(AnimManager *self, AnimClipId clipId,
 				  AnimFrame *frames, size_t nFrames)
 {
-        // TODO: update to use local _BulkAddToClip function
 	ASSERT_MANAGER_NOT_NULL;
-
-	for (size_t i = 0; i < nFrames; i++) {
-		if (!AnimationAddFrameToClip(self, clipId, frames[i])) {
-			return false;
-		}
+        ASSERT_VALID_CLIP_ID(clipId);
+	if (!self || !_IsValidClipId(clipId)) {
+		return false;
 	}
 
-	return true;
+        AnimClip *clip = _GetClip(self, clipId);
+        assert(clip != NULL && "Should be a valid clip");
+
+	return _BulkAddToClip(clip, frames, nFrames, NULL, 0);
 }
 
 AnimClipId AnimationAddClip(AnimManager *self, AnimClip clip)
@@ -106,8 +131,14 @@ AnimClipId AnimationAddClip(AnimManager *self, AnimClip clip)
 		return INVALID_ANIM_CLIP_ID;
 	}
 
-	self->clips[self->count++] = clip;
-	return self->count - 1;
+	self->clips[self->count] = clip;
+        AnimClipId clipId = self->count;
+        self->indexToClipIdMap[self->count] = clipId;
+        self->clipIdToIndexMap[clipId] = self->count;
+
+        self->count++;
+
+	return clipId;
 }
 
 AnimClipId AnimationCreateEmptyClip(AnimManager *self)
@@ -157,4 +188,49 @@ AnimClipId AnimationCreateClip(AnimManager *self, bool shouldLoop,
 	}
 
         return id;
+}
+
+bool AnimationDeleteClip(AnimManager *self, AnimClipId clipId)
+{
+        ASSERT_MANAGER_NOT_NULL;
+        ASSERT_VALID_CLIP_ID(clipId);
+        if(!_IsValidClipId(clipId)) {
+                return false;
+        }
+
+        AnimClip *clip = _GetClip(self, clipId);
+        assert(clip != NULL && "Should be a valid clip");
+        if (!clip) {
+                return false;
+        }
+
+        free(clip->frames);
+        clip->frames = NULL;
+
+        free(clip->events);
+        clip->events = NULL;
+
+        clip->frameCount = 0;
+        clip->eventCount = 0;
+
+        size_t indexOfLastClip = self->count - 1;
+        AnimClipId idOfLastClip = self->indexToClipIdMap[indexOfLastClip];
+        size_t indexOfCurrentClip = self->clipIdToIndexMap[clipId];
+        if(idOfLastClip != clipId) {
+                // swap last clip with current clip
+                AnimClip temp = self->clips[indexOfCurrentClip];
+                self->clips[indexOfCurrentClip] = self->clips[indexOfLastClip];
+                self->clips[indexOfLastClip] = temp;
+
+                // update the maps
+                self->clipIdToIndexMap[idOfLastClip] = indexOfCurrentClip;
+                self->indexToClipIdMap[indexOfCurrentClip] = idOfLastClip;
+        }
+        // invalidate current clip's map
+        self->indexToClipIdMap[indexOfLastClip] = INVALID_ANIM_CLIP_ID;
+        self->clipIdToIndexMap[clipId] = INVALID_ANIM_INDEX;
+
+        self->count--;
+
+        return true;
 }

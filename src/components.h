@@ -132,7 +132,7 @@ typedef struct {
 // index into a animation clip pool
 typedef size_t AnimClipId;
 
-typedef enum { ANIM_STOP, ANIM_PLAYING, ANIM_PAUSE } AnimState;
+typedef enum { ANIM_STOP, ANIM_PLAYING, ANIM_PAUSE, ANIM_DEBUG } AnimState;
 
 // the current animation frame and how long to keep showing this frame
 typedef struct {

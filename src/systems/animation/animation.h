@@ -8,6 +8,7 @@
 
 constexpr AnimClipId MAX_ANIM_CLIPS = 100;
 constexpr AnimClipId INVALID_ANIM_CLIP_ID = MAX_ANIM_CLIPS + 1;
+constexpr AnimClipId INVALID_ANIM_INDEX = MAX_ANIM_CLIPS + 1;
 
 // AnimEvents describes what kind of event should occur at a particular frame
 typedef enum { ANIM_EVENT_SHOOT } AnimEventType;
@@ -35,6 +36,8 @@ typedef struct {
 typedef struct {
 	AnimClip clips[MAX_ANIM_CLIPS];
 	AnimClipId count;
+        size_t clipIdToIndexMap[MAX_ANIM_CLIPS];
+        AnimClipId indexToClipIdMap[MAX_ANIM_CLIPS];
 } AnimManager;
 
 // Public Functions
