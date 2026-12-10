@@ -8,6 +8,7 @@
  * user of the Entity-Component-System.
  */
 #include "game.h"
+#include "animation/animation_system.h"
 #include "components.h"
 #include "constants.h"
 #include "coordinator.h"
@@ -29,6 +30,7 @@
 #include <assert.h>
 #include <stddef.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 const Vector2 gameCameraOffset = { GAME_VIEW_X, GAME_VIEW_Y };
 
@@ -43,6 +45,7 @@ static void _RegisterComponents()
 	REGISTER_COMPONENT(WeaponModifier, COMPONENT_WEAPON_MODIFIER);
 	REGISTER_COMPONENT(PlayerInput, COMPONENT_PLAYER_INPUT);
 	REGISTER_COMPONENT(PlayerModifiers, COMPONENT_PLAYER_MODIFIERS);
+	REGISTER_COMPONENT(Animator, COMPONENT_ANIMATOR);
 
 	// tags need registration just like regular components
 	REGISTER_COMPONENT(Tag, TAG_PLAYER);
@@ -56,6 +59,7 @@ static void _CreateSystems(GameData *gameData)
 	SystemsPoolAddSystem(&gameData->systemsPool, KBInputSystemCreate());
 	SystemsPoolAddSystem(&gameData->systemsPool,
 			     VelocityInputSystemCreate());
+	SystemsPoolAddSystem(&gameData->systemsPool, AnimationSystemCreate());
 	SystemsPoolAddSystem(&gameData->systemsPool, BulletSystemCreate());
 	SystemsPoolAddSystem(&gameData->systemsPool, CollisionSystemCreate());
 	SystemsPoolAddSystem(&gameData->systemsPool, MovementSystemCreate());
@@ -130,18 +134,132 @@ void GameInit(GameData *gameData)
 
 	gameData->player = CoordinatorCreateEntity();
 
-#ifdef DEBUG
+#ifdef DEBUG /* testing animation system */
+	LOG(L_DEBUG, "Creating debug entity");
 	Entity d = CoordinatorCreateEntity();
-	Hitbox hb = { 40, 40 };
+	Hitbox hb = { 32, 32 };
+	AssetId id = CoordinatorLoadAsset(
+		"resources/sprites/weapons/rocket_projectile.png");
+	LOG(L_DEBUG, "Asset Loaded successfully");
+
 	Render r = { .zIndex = 1,
 		     .renderColor = BLUE,
-		     .renderMode = RENDER_COLOR,
-		     .frame = { 0, 0, 0, 0 },
-		     .textureId = 0 };
+		     .renderMode = RENDER_SPRITE,
+		     .frame = { 0, 0, 32, 32 },
+		     .textureId = id };
+
+	LOG(L_DEBUG, "Created render component");
+
+	AnimFrame test_frames[] = { { .frameIndex = 0, .duration = 0.33 },
+				    { .frameIndex = 1, .duration = 0.33 },
+				    { .frameIndex = 2, .duration = 0.33 } };
+
+	AnimClipId clipId =
+		CoordinatorCreateAnimClip(true, test_frames, 3, NULL, 0);
+
+	LOG(L_DEBUG, "Created clip");
+
+	Animator animator = {
+		.animationSpeed = 2.0,
+		.animState = ANIM_PLAYING,
+		.clipId = clipId,
+		.currentFrame = test_frames[0],
+	};
 
 	CoordinatorAddComponent(d, COMPONENT_HITBOX, &hb);
 	CoordinatorAddComponent(d, COMPONENT_POSITION, &POSITION(100, 100));
 	CoordinatorAddComponent(d, COMPONENT_RENDER, &r);
+	CoordinatorAddComponent(d, COMPONENT_ANIMATOR, &animator);
+
+	LOG(L_DEBUG, "Creating debug entity");
+	Entity anim = CoordinatorCreateEntity();
+	LOG(L_DEBUG, "Asset Loaded successfully");
+
+	Render anim_r = { .zIndex = 1,
+			  .renderColor = BLUE,
+			  .renderMode = RENDER_SPRITE,
+			  .frame = { 0, 0, 48, 48 },
+			  .textureId = CoordinatorLoadAsset(
+				  "resources/sprites/weapons/rockets.png") };
+
+	LOG(L_DEBUG, "Created render component");
+
+	AnimClip anim_clip = { .frameCount = 17, .shouldLoop = false };
+	// Lets do a dirty malloc. I am running out of time
+	// let os free, idc
+	// TODO: add CreateClip back to animation API
+	anim_clip.frames =
+		malloc(sizeof(*anim_clip.frames) * anim_clip.frameCount);
+
+	assert(anim_clip.frames != NULL && "Why are frames null?");
+	for (size_t i = 0; i < anim_clip.frameCount; i++) {
+		anim_clip.frames[i] =
+			(AnimFrame){ .frameIndex = i, .duration = 0.25 };
+		anim_clip.totalDurations += 0.25;
+	}
+
+	LOG(L_DEBUG, "Created clip");
+
+	LOG(L_DEBUG,
+	    "Attempting to add register clip to the animation manager.");
+	CoordinatorAddAnimClip(anim_clip);
+
+	Animator anim_animator = {
+		.animationSpeed = 1.5,
+		.animState = ANIM_PLAYING,
+		.clipId = 1,
+		.currentFrame = anim_clip.frames[0],
+	};
+
+	CoordinatorAddComponent(anim, COMPONENT_HITBOX, &HITBOX(48, 48));
+	CoordinatorAddComponent(anim, COMPONENT_POSITION, &POSITION(156, 100));
+	CoordinatorAddComponent(anim, COMPONENT_RENDER, &anim_r);
+	CoordinatorAddComponent(anim, COMPONENT_ANIMATOR, &anim_animator);
+
+	LOG(L_DEBUG, "Creating debug entity");
+	Entity test = CoordinatorCreateEntity();
+	LOG(L_DEBUG, "Asset Loaded successfully");
+
+	Render test_r = { .zIndex = 1,
+			  .renderColor = BLUE,
+			  .renderMode = RENDER_SPRITE,
+			  .frame = { 0, 0, 64, 64 },
+			  .textureId = CoordinatorLoadAsset(
+				  "resources/sprites/shield/round_shield.png") };
+
+	LOG(L_DEBUG, "Created render component");
+
+	AnimClip test_clip = { .frameCount = 12, .shouldLoop = true };
+	// Lets do a dirty malloc. I am running out of time
+	// let os free, idc
+	// TODO: add CreateClip back to animation API
+	test_clip.frames =
+		malloc(sizeof(*test_clip.frames) * test_clip.frameCount);
+
+	assert(test_clip.frames != NULL && "Why are frames null?");
+	for (size_t i = 0; i < test_clip.frameCount; i++) {
+		test_clip.frames[i] =
+			(AnimFrame){ .frameIndex = i, .duration = 0.2 };
+		test_clip.totalDurations += 0.2;
+	}
+
+	LOG(L_DEBUG, "Created clip");
+
+	LOG(L_DEBUG,
+	    "Attempting to add register clip to the animation manager.");
+	CoordinatorAddAnimClip(test_clip);
+
+	Animator test_animator = {
+		.animationSpeed = 1.4,
+		.animState = ANIM_PLAYING,
+		.clipId = 2,
+		.currentFrame = test_clip.frames[0],
+	};
+
+	CoordinatorAddComponent(test, COMPONENT_HITBOX, &HITBOX(64, 64));
+	CoordinatorAddComponent(test, COMPONENT_POSITION, &POSITION(220, 100));
+	CoordinatorAddComponent(test, COMPONENT_RENDER, &test_r);
+	CoordinatorAddComponent(test, COMPONENT_ANIMATOR, &test_animator);
 #endif // DEBUG
 
 	LOG(L_INFO, "Entities created successfully.");
