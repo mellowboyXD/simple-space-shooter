@@ -8,7 +8,6 @@
  * user of the Entity-Component-System.
  */
 #include "game.h"
-#include "animation/animation.h"
 #include "animation/animation_system.h"
 #include "components.h"
 #include "constants.h"
@@ -135,7 +134,7 @@ void GameInit(GameData *gameData)
 
 	gameData->player = CoordinatorCreateEntity();
 
-#ifdef DEBUG
+#ifdef DEBUG /* testing animation system */
 	LOG(L_DEBUG, "Creating debug entity");
 	Entity d = CoordinatorCreateEntity();
 	Hitbox hb = { 32, 32 };
@@ -151,30 +150,20 @@ void GameInit(GameData *gameData)
 
 	LOG(L_DEBUG, "Created render component");
 
-	AnimClip clip = { .frameCount = 3,
-			  .totalDurations = 1,
-			  .shouldLoop = true };
-	// Lets do a dirty malloc. I am running out of time
-	// let os free, idc
-	// TODO: add CreateClip back to animation API
-	clip.frames = malloc(sizeof(*clip.frames) * clip.frameCount);
+	AnimFrame test_frames[] = { { .frameIndex = 0, .duration = 0.33 },
+				    { .frameIndex = 1, .duration = 0.33 },
+				    { .frameIndex = 2, .duration = 0.33 } };
 
-	assert(clip.frames != NULL && "Why are frames null?");
-	clip.frames[0] = (AnimFrame){ .frameIndex = 0, .duration = 0.33 };
-	clip.frames[1] = (AnimFrame){ .frameIndex = 1, .duration = 0.33 };
-	clip.frames[2] = (AnimFrame){ .frameIndex = 2, .duration = 0.33 };
+	AnimClipId clipId =
+		CoordinatorCreateAnimClip(true, test_frames, 3, NULL, 0);
 
 	LOG(L_DEBUG, "Created clip");
-
-	LOG(L_DEBUG,
-	    "Attempting to add register clip to the animation manager.");
-	CoordinatorAddAnimClip(clip);
 
 	Animator animator = {
 		.animationSpeed = 2.0,
 		.animState = ANIM_PLAYING,
-		.clipId = 0,
-		.currentFrame = (AnimFrame){ .frameIndex = 0, .duration = 1 },
+		.clipId = clipId,
+		.currentFrame = test_frames[0],
 	};
 
 	CoordinatorAddComponent(d, COMPONENT_HITBOX, &hb);
@@ -199,7 +188,8 @@ void GameInit(GameData *gameData)
 	// Lets do a dirty malloc. I am running out of time
 	// let os free, idc
 	// TODO: add CreateClip back to animation API
-	anim_clip.frames = malloc(sizeof(*anim_clip.frames) * anim_clip.frameCount);
+	anim_clip.frames =
+		malloc(sizeof(*anim_clip.frames) * anim_clip.frameCount);
 
 	assert(anim_clip.frames != NULL && "Why are frames null?");
 	for (size_t i = 0; i < anim_clip.frameCount; i++) {
@@ -243,7 +233,8 @@ void GameInit(GameData *gameData)
 	// Lets do a dirty malloc. I am running out of time
 	// let os free, idc
 	// TODO: add CreateClip back to animation API
-	test_clip.frames = malloc(sizeof(*test_clip.frames) * test_clip.frameCount);
+	test_clip.frames =
+		malloc(sizeof(*test_clip.frames) * test_clip.frameCount);
 
 	assert(test_clip.frames != NULL && "Why are frames null?");
 	for (size_t i = 0; i < test_clip.frameCount; i++) {
