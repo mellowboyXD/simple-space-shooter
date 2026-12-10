@@ -7,6 +7,7 @@
 #include "components.h"
 
 constexpr AnimClipId MAX_ANIM_CLIPS = 100;
+constexpr AnimClipId INVALID_ANIM_CLIP_ID = MAX_ANIM_CLIPS + 1;
 
 // AnimEvents describes what kind of event should occur at a particular frame
 typedef enum { ANIM_EVENT_SHOOT } AnimEventType;
@@ -46,7 +47,7 @@ void AnimationDeinit(AnimManager *self);
 
 // Retrieves a Clip from the clip pool
 // Could return NULL
-AnimClip *AnimationGetClip(AnimManager *self, AnimClipId clipId);
+AnimClip const *AnimationGetClip(AnimManager *self, AnimClipId clipId);
 
 // Appends a frame to the clip specified by clipId. returns true on success
 bool AnimationAddFrameToClip(AnimManager *self, AnimClipId clipId,
@@ -56,12 +57,26 @@ bool AnimationAddFrameToClip(AnimManager *self, AnimClipId clipId,
 bool AnimationBulkAddFramesToClip(AnimManager *self, AnimClipId clipId,
 				  AnimFrame frames[], size_t nFrames);
 
-// Add an animation clip to the pool. Returns true on success, false otherwise
-bool AnimationAddClip(AnimManager *self, AnimClip clip);
+// Add an animation clip to the pool. Returns the ID of the new clip
+// if failure, returns INVALID_ANIM_CLIP_ID
+AnimClipId AnimationAddClip(AnimManager *self, AnimClip clip);
 
 // TODO: Append Events to clips
 // TODO: Retrieve Events from clip
 // TODO: Initialize the manager in coordinator and provide a reference that can
 // be used or a helper function to retrieve clips inside coordinator
+
+// creates an empty animation clip and return its ID. the AnimClip struct is zero-initialized
+// if we could not create clip, INVALID_CLIP_ID is returned
+AnimClipId AnimationCreateEmptyClip(AnimManager *self);
+
+// creates a new animation clip with some data and return its ID
+// ID is INVALID_ANIM_CLIP_ID on failure
+AnimClipId AnimationCreateClip(AnimManager *self, bool shouldLoop,
+			       AnimFrame *frames, size_t nFrames,
+			       AnimEvent *events, size_t nEvents);
+
+// TODO: implement this function
+bool AnimationDeleteClip(AnimManager *self, AnimClipId clipId);
 
 #endif // ANIMATION_H

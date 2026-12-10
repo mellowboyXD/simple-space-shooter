@@ -43,7 +43,7 @@ void CoordinatorInit()
 	EntityManagerInit(&entityManager);
 	SystemManagerInit(&systemManager);
 
-        AnimationInit(&animationManager);
+	AnimationInit(&animationManager);
 
 	AssetsInit();
 
@@ -261,14 +261,22 @@ void CoordinatorUnloadAsset(AssetId id)
 
 // ===== Animation Related functions =====
 
-AnimClip *CoordinatorGetAnimClip(AnimClipId clipId)
+AnimClip const *CoordinatorGetAnimClip(AnimClipId clipId)
 {
-        ASSERT_INITIALIZED(initCalled);
-        return AnimationGetClip(&animationManager, clipId);
+	ASSERT_INITIALIZED(initCalled);
+	return AnimationGetClip(&animationManager, clipId);
 }
 
-bool CoordinatorAddAnimClip(AnimClip clip)
+AnimClipId CoordinatorAddAnimClip(AnimClip clip)
 {
-        ASSERT_INITIALIZED(initCalled);
-        return AnimationAddClip(&animationManager, clip);
+	ASSERT_INITIALIZED(initCalled);
+	return AnimationAddClip(&animationManager, clip);
+}
+
+AnimClipId CoordinatorCreateAnimClip(bool shouldLoop,
+			       AnimFrame *frames, size_t nFrames,
+			       AnimEvent *events, size_t nEvents)
+{
+	return AnimationCreateClip(&animationManager, shouldLoop, frames,
+				   nFrames, events, nEvents);
 }

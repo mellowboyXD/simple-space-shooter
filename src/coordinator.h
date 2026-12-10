@@ -42,7 +42,10 @@ void CoordinatorUnloadAsset(AssetId id);
 
 /* Animation related functions */
 // returns a pointer to the animation clip or null
-AnimClip *CoordinatorGetAnimClip(AnimClipId clipId);
-bool CoordinatorAddAnimClip(AnimClip clip);
+AnimClip const *CoordinatorGetAnimClip(AnimClipId clipId);
+AnimClipId CoordinatorCreateAnimClip(bool shouldLoop, AnimFrame *frames,
+				     size_t nFrames, AnimEvent *events,
+				     size_t nEvents);
+AnimClipId CoordinatorAddAnimClip(AnimClip clip);
 
 #endif /* COORDINATOR_H */
