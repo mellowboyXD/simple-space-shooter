@@ -5,6 +5,9 @@
 #include "systems/system.h"
 #include "utils.h"
 
+// TODO: should this be in a completely different system: spawn_bullet_system?
+// TODO: reads a global event queue for bullet spawn event
+// TODO: if event? trigger bullet
 static void _SpawnBullet(const Position *const pos, WeaponModifier *const wm)
 {
 	Entity bullet = CoordinatorCreateEntity();
@@ -73,6 +76,7 @@ void BulletSystemUpdate(BulletSystem *self, float dt)
 			Vector2 offset = { 0, 0 };
 			Position hbPos = GetHitboxCenter(pos, r, hb, offset);
 
+                        // TODO: should start the shooting animation
 			_SpawnBullet(&hbPos, wm);
 			wm->_cooldown = wm->fireRate;
 		}

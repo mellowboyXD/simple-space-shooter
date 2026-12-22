@@ -8,6 +8,7 @@
  * user of the Entity-Component-System.
  */
 #include "game.h"
+#include "animation/animation_system.h"
 #include "components.h"
 #include "constants.h"
 #include "coordinator.h"
@@ -29,6 +30,7 @@
 #include <assert.h>
 #include <stddef.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 const Vector2 gameCameraOffset = { GAME_VIEW_X, GAME_VIEW_Y };
 
@@ -43,6 +45,7 @@ static void _RegisterComponents()
 	REGISTER_COMPONENT(WeaponModifier, COMPONENT_WEAPON_MODIFIER);
 	REGISTER_COMPONENT(PlayerInput, COMPONENT_PLAYER_INPUT);
 	REGISTER_COMPONENT(PlayerModifiers, COMPONENT_PLAYER_MODIFIERS);
+	REGISTER_COMPONENT(Animator, COMPONENT_ANIMATOR);
 
 	// tags need registration just like regular components
 	REGISTER_COMPONENT(Tag, TAG_PLAYER);
@@ -56,6 +59,7 @@ static void _CreateSystems(GameData *gameData)
 	SystemsPoolAddSystem(&gameData->systemsPool, KBInputSystemCreate());
 	SystemsPoolAddSystem(&gameData->systemsPool,
 			     VelocityInputSystemCreate());
+	SystemsPoolAddSystem(&gameData->systemsPool, AnimationSystemCreate());
 	SystemsPoolAddSystem(&gameData->systemsPool, BulletSystemCreate());
 	SystemsPoolAddSystem(&gameData->systemsPool, CollisionSystemCreate());
 	SystemsPoolAddSystem(&gameData->systemsPool, MovementSystemCreate());
@@ -130,18 +134,42 @@ void GameInit(GameData *gameData)
 
 	gameData->player = CoordinatorCreateEntity();
 
-#ifdef DEBUG
+#ifdef DEBUG /* testing animation system */
+	LOG(L_DEBUG, "Creating debug entity");
 	Entity d = CoordinatorCreateEntity();
-	Hitbox hb = { 40, 40 };
+	Hitbox hb = { 32, 32 };
+	AssetId id = CoordinatorLoadAsset(
+		"resources/sprites/weapons/rocket_projectile.png");
+	LOG(L_DEBUG, "Asset Loaded successfully");
+
 	Render r = { .zIndex = 1,
 		     .renderColor = BLUE,
-		     .renderMode = RENDER_COLOR,
-		     .frame = { 0, 0, 0, 0 },
-		     .textureId = 0 };
+		     .renderMode = RENDER_SPRITE,
+		     .frame = { 0, 0, 32, 32 },
+		     .textureId = id };
+
+	LOG(L_DEBUG, "Created render component");
+
+	AnimFrame test_frames[] = { { .frameIndex = 0, .duration = 0.33 },
+				    { .frameIndex = 1, .duration = 0.33 },
+				    { .frameIndex = 2, .duration = 0.33 } };
+
+	AnimClipId clipId =
+		CoordinatorCreateAnimClip(true, test_frames, 3, NULL, 0);
+
+	LOG(L_DEBUG, "Created clip (clipId: %zu)", clipId);
+
+	Animator animator = {
+		.animationSpeed = 2.0f,
+		.animState = ANIM_PLAYING,
+		.clipId = clipId,
+		.currentFrame = test_frames[0],
+	};
 
 	CoordinatorAddComponent(d, COMPONENT_HITBOX, &hb);
 	CoordinatorAddComponent(d, COMPONENT_POSITION, &POSITION(100, 100));
 	CoordinatorAddComponent(d, COMPONENT_RENDER, &r);
+	CoordinatorAddComponent(d, COMPONENT_ANIMATOR, &animator);
 #endif // DEBUG
 
 	LOG(L_INFO, "Entities created successfully.");

@@ -1,6 +1,7 @@
 #ifndef COORDINATOR_H
 #define COORDINATOR_H
 
+#include "animation/animation.h"
 #include "assets.h"
 #include "components.h"
 #include "entity_manager.h"
@@ -38,5 +39,13 @@ System *CoordinatorGetSystem(SystemType type);
 /* Assets related functions */
 AssetId CoordinatorLoadAsset(const char *filename);
 void CoordinatorUnloadAsset(AssetId id);
+
+/* Animation related functions */
+// returns a pointer to the animation clip or null
+AnimClip const *CoordinatorGetAnimClip(AnimClipId clipId);
+AnimClipId CoordinatorCreateAnimClip(bool shouldLoop, AnimFrame *frames,
+				     size_t nFrames, AnimEvent *events,
+				     size_t nEvents);
+AnimClipId CoordinatorAddAnimClip(AnimClip clip);
 
 #endif /* COORDINATOR_H */
